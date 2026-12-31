@@ -1,0 +1,25 @@
+(ns libpq-sys.example
+  (:include "libpq-fe.h"))
+
+(defn -main [& args]
+  (let [conn-str (if (empty? args) "" (first args))
+        conn     (cpp/PQconnectdb conn-str)]
+    (if-not (= (cpp/PQstatus conn) cpp/CONNECTION_OK)
+      (binding [*out* *err*]
+        (println (cpp/PQerrorMessage conn)))
+      (let [params (#cpp (:array (:* (:const char)) 1))
+            _      (-> params (cpp/aget 0) (cpp/= "World"))
+            result (cpp/PQexecParams conn
+                                     "SELECT format('Hello %s!', $1::text)"
+                                     1
+                                     cpp/nullptr
+                                     params
+                                     cpp/nullptr
+                                     cpp/nullptr
+                                     0)]
+        (if-not (= (cpp/PQresultStatus result) cpp/PGRES_TUPLES_OK)
+          (binding [*out* *err*]
+            (println (cpp/PQerrorMessage conn)))
+          (println (cpp/PQgetvalue result 0 0)))
+        (cpp/PQclear result)))
+    (cpp/PQfinish conn)))
